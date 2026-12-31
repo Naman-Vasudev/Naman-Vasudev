@@ -1,8 +1,5 @@
-import datetime
-from dateutil import relativedelta
 import requests
 import os
-from lxml import etree
 import time
 import hashlib
 
@@ -12,31 +9,6 @@ import hashlib
 HEADERS = {'authorization': 'token '+ os.environ['ACCESS_TOKEN']}
 USER_NAME = os.environ['USER_NAME'] # Your GitHub username
 QUERY_COUNT = {'user_getter': 0, 'follower_getter': 0, 'graph_repos_stars': 0, 'recursive_loc': 0, 'graph_commits': 0, 'loc_query': 0}
-
-
-def daily_readme(birthday):
-    """
-    Returns the length of time since I was born
-    e.g. 'XX years, XX months, XX days'
-    """
-    diff = relativedelta.relativedelta(datetime.datetime.today(), birthday)
-    return '{} {}, {} {}, {} {}{}'.format(
-        diff.years, 'year' + format_plural(diff.years), 
-        diff.months, 'month' + format_plural(diff.months), 
-        diff.days, 'day' + format_plural(diff.days),
-        ' 🎂' if (diff.months == 0 and diff.days == 0) else '')
-
-
-def format_plural(unit):
-    """
-    Returns a properly formatted number
-    e.g.
-    'day' + format_plural(diff.days) == 5
-    >>> '5 days'
-    'day' + format_plural(diff.days) == 1
-    >>> '1 day'
-    """
-    return 's' if unit != 1 else ''
 
 
 def simple_request(func_name, query, variables):
@@ -295,48 +267,48 @@ def stars_counter(data):
     return total_stars
 
 
-def svg_overwrite(filename, age_data, commit_data, star_data, repo_data, contrib_data, follower_data, loc_data):
-    """
-    Parse SVG files and update elements with my age, commits, stars, repositories, and lines written
-    """
-    tree = etree.parse(filename)
-    root = tree.getroot()
-    justify_format(root, 'commit_data', commit_data, 22)
-    justify_format(root, 'star_data', star_data, 14)
-    justify_format(root, 'repo_data', repo_data, 6)
-    justify_format(root, 'contrib_data', contrib_data)
-    justify_format(root, 'follower_data', follower_data, 10)
-    justify_format(root, 'loc_data', loc_data[2], 9)
-    justify_format(root, 'loc_add', loc_data[0])
-    justify_format(root, 'loc_del', loc_data[1], 7)
-    justify_format(root, 'age_data', age_data, 28)
-    tree.write(filename, encoding='utf-8', xml_declaration=True)
+def calendar_days():
+    query = """query ($login: String!) {
+      user(login: $login) {
+        contributionsCollection {
+          contributionCalendar { weeks { contributionDays { date contributionCount } } }
+        }
+      }
+    }"""
+    response = simple_request('calendar', query, {'login': USER_NAME})
+    weeks = response.json()['data']['user']['contributionsCollection']['contributionCalendar']['weeks']
+    return [(d['date'], d['contributionCount']) for w in weeks for d in w['contributionDays']]
 
 
-def justify_format(root, element_id, new_text, length=0):
-    """
-    Updates and formats the text of the element, and modifes the amount of dots in the previous element to justify the new text on the svg
-    """
-    if isinstance(new_text, int):
-        new_text = f"{'{:,}'.format(new_text)}"
-    new_text = str(new_text)
-    find_and_replace(root, element_id, new_text)
-    just_len = max(0, length - len(new_text))
-    if just_len <= 2:
-        dot_map = {0: '', 1: ' ', 2: '. '}
-        dot_string = dot_map[just_len]
-    else:
-        dot_string = ' ' + ('.' * just_len) + ' '
-    find_and_replace(root, f"{element_id}_dots", dot_string)
+def update_profile(commits, stars, repos, accessible, followers, lines, days):
+    from pathlib import Path
+    path = Path('README.md')
+    before, remainder = path.read_text().split('<!-- stats:start -->')
+    _, after = remainder.split('<!-- stats:end -->')
+    recent = days[-7:]
+    labels = ' | '.join(day[5:] for day, _ in recent)
+    counts = ' | '.join(str(count) for _, count in recent)
+    stats = f"""
+| Owned repos | Accessible repos | Stars earned | Followers | Authored commits |
+| ---: | ---: | ---: | ---: | ---: |
+| {repos:,} | {accessible:,} | {stars:,} | {followers:,} | {commits:,} |
 
+**Daily contributions** · {sum(n for _, n in days[-30:]):,} over the past 30 days
 
-def find_and_replace(root, element_id, new_text):
-    """
-    Finds the element in the SVG file and replaces its text with a new value
-    """
-    element = root.find(f".//*[@id='{element_id}']")
-    if element is not None:
-        element.text = new_text
+| {labels} |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| {counts} |
+
+<details>
+<summary>Code changes across tracked default branches</summary>
+
+{lines[0]:,} lines added · {lines[1]:,} removed · {lines[2]:,} net
+
+</details>
+
+Updated {days[-1][0]} · [Daily refresh](https://github.com/Naman-Vasudev/Naman-Vasudev/actions/workflows/update-readme.yml)
+"""
+    path.write_text(before + '<!-- stats:start -->' + stats + '<!-- stats:end -->' + after)
 
 
 def commit_counter(comment_size):
@@ -428,12 +400,6 @@ if __name__ == '__main__':
     OWNER_ID, acc_date = user_data
     formatter('account data', user_time)
     
-    # IMPORTANT: CHANGE THIS TO YOUR BIRTHDATE!
-    # Format: datetime.datetime(YEAR, MONTH, DAY)
-    # Example: datetime.datetime(2003, 6, 15) for June 15, 2003
-    age_data, age_time = perf_counter(daily_readme, datetime.datetime(2006, 10, 24))
-    formatter('age calculation', age_time)
-    
     # Get lines of code
     total_loc, loc_time = perf_counter(loc_query, ['OWNER', 'COLLABORATOR', 'ORGANIZATION_MEMBER'], 7)
     formatter('LOC (cached)', loc_time) if total_loc[-1] else formatter('LOC (no cache)', loc_time)
@@ -454,17 +420,4 @@ if __name__ == '__main__':
     follower_data, follower_time = perf_counter(follower_getter, USER_NAME)
     formatter('follower data', follower_time)
 
-    # Format LOC data
-    for index in range(len(total_loc)-1):
-        total_loc[index] = '{:,}'.format(total_loc[index])
-
-    # Update SVG file
-    svg_overwrite('light_mode.svg', age_data, commit_data, star_data, repo_data, contrib_data, follower_data, total_loc[:-1])
-
-    # Print summary
-    total_time = user_time + age_time + loc_time + commit_time + star_time + repo_time + contrib_time + follower_time
-    print('{:<21}'.format('Total function time:'), '{:>11}'.format('%.4f' % total_time), 's')
-
-    print('Total GitHub GraphQL API calls:', '{:>3}'.format(sum(QUERY_COUNT.values())))
-    for funct_name, count in QUERY_COUNT.items(): 
-        print('{:<28}'.format('   ' + funct_name + ':'), '{:>6}'.format(count))
+    update_profile(commit_data, star_data, repo_data, contrib_data, follower_data, total_loc, calendar_days())
