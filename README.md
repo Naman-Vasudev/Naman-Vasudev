@@ -18,20 +18,20 @@ I study computer science and mathematics at Punjab Engineering College, Chandiga
 <!-- stats:start -->
 | Owned repos | Accessible repos | Stars earned | Followers | Authored commits |
 | ---: | ---: | ---: | ---: | ---: |
-| 33 | 41 | 1 | 0 | 254 |
+| 12 | 20 | 0 | 0 | 182 |
 
-**Daily contributions** · 28 over the past 30 days
+**Daily contributions** · 36 over the past 30 days
 
-| 12-25 | 12-26 | 12-27 | 12-28 | 12-29 | 12-30 | 12-31 |
+| 12-26 | 12-27 | 12-28 | 12-29 | 12-30 | 12-31 | 01-01 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 8 | 14 | 0 | 0 | 3 | 0 |
+| 8 | 14 | 0 | 0 | 3 | 8 | 0 |
 
 <details>
 <summary>Code changes across tracked default branches</summary>
 
-686,878 lines added · 143,302 removed · 543,576 net
+229,501 lines added · 15,991 removed · 213,510 net
 
 </details>
 
-Updated 2026-12-31 · [Daily refresh](https://github.com/Naman-Vasudev/Naman-Vasudev/actions/workflows/update-readme.yml)
+Updated 2027-01-01 · [Daily refresh](https://github.com/Naman-Vasudev/Naman-Vasudev/actions/workflows/update-readme.yml)
 <!-- stats:end -->
